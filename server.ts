@@ -3,8 +3,10 @@ import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import zlib from 'node:zlib';
 import express from 'express';
 import { INITIAL_PORTFOLIO_DATA } from './src/data/initialPortfolio.ts';
+import { MASTER_RECREATION_PROMPT } from './src/data/recreationPrompt.ts';
 import type { PortfolioData } from './src/types/portfolio.ts';
 
 const __filename = fileURLToPath(import.meta.url);
@@ -145,6 +147,127 @@ function getEmailConfigStatus(portfolio: PortfolioData): {
   };
 }
 
+const EXCLUDED_DIRS = new Set(['node_modules', 'dist', '.git', '.aistudio']);
+const EXCLUDED_FILES = new Set(['.env', '.env.local', '.env.production', '.session_secret']);
+
+function collectProjectFiles(dir: string, baseDir: string): Array<{ relPath: string; fullPath: string }> {
+  const entries = fs.readdirSync(dir, { withFileTypes: true });
+  const results: Array<{ relPath: string; fullPath: string }> = [];
+  for (const entry of entries) {
+    if (EXCLUDED_FILES.has(entry.name)) continue;
+    const fullPath = path.join(dir, entry.name);
+    const relPath = path.relative(baseDir, fullPath).split(path.sep).join('/');
+    if (entry.isDirectory()) {
+      if (EXCLUDED_DIRS.has(entry.name)) continue;
+      results.push(...collectProjectFiles(fullPath, baseDir));
+    } else if (entry.isFile()) {
+      results.push({ relPath, fullPath });
+    }
+  }
+  return results.sort((a, b) => a.relPath.localeCompare(b.relPath));
+}
+
+function buildZipBuffer(entries: Array<{ name: string; data: Buffer }>): Buffer {
+  const localChunks: Buffer[] = [];
+  const centralChunks: Buffer[] = [];
+  let offset = 0;
+
+  for (const entry of entries) {
+    const nameBuf = Buffer.from(entry.name, 'utf8');
+    const crc = zlib.crc32(entry.data) >>> 0;
+    const compressed = zlib.deflateRawSync(entry.data);
+    const useDeflate = compressed.length < entry.data.length;
+    const payload = useDeflate ? compressed : entry.data;
+    const method = useDeflate ? 8 : 0;
+
+    const localHeader = Buffer.alloc(30);
+    localHeader.writeUInt32LE(0x04034b50, 0);
+    localHeader.writeUInt16LE(20, 4);
+    localHeader.writeUInt16LE(0x0800, 6);
+    localHeader.writeUInt16LE(method, 8);
+    localHeader.writeUInt16LE(0, 10);
+    localHeader.writeUInt16LE(0, 12);
+    localHeader.writeUInt32LE(crc, 14);
+    localHeader.writeUInt32LE(payload.length, 18);
+    localHeader.writeUInt32LE(entry.data.length, 22);
+    localHeader.writeUInt16LE(nameBuf.length, 26);
+    localHeader.writeUInt16LE(0, 28);
+
+    localChunks.push(localHeader, nameBuf, payload);
+
+    const centralHeader = Buffer.alloc(46);
+    centralHeader.writeUInt32LE(0x02014b50, 0);
+    centralHeader.writeUInt16LE(20, 4);
+    centralHeader.writeUInt16LE(20, 6);
+    centralHeader.writeUInt16LE(0x0800, 8);
+    centralHeader.writeUInt16LE(method, 10);
+    centralHeader.writeUInt16LE(0, 12);
+    centralHeader.writeUInt16LE(0, 14);
+    centralHeader.writeUInt32LE(crc, 16);
+    centralHeader.writeUInt32LE(payload.length, 20);
+    centralHeader.writeUInt32LE(entry.data.length, 24);
+    centralHeader.writeUInt16LE(nameBuf.length, 28);
+    centralHeader.writeUInt16LE(0, 30);
+    centralHeader.writeUInt16LE(0, 32);
+    centralHeader.writeUInt16LE(0, 34);
+    centralHeader.writeUInt16LE(0, 36);
+    centralHeader.writeUInt32LE(0, 38);
+    centralHeader.writeUInt32LE(offset, 42);
+
+    centralChunks.push(centralHeader, nameBuf);
+    offset += localHeader.length + nameBuf.length + payload.length;
+  }
+
+  const centralDir = Buffer.concat(centralChunks);
+  const eocd = Buffer.alloc(22);
+  eocd.writeUInt32LE(0x06054b50, 0);
+  eocd.writeUInt16LE(0, 4);
+  eocd.writeUInt16LE(0, 6);
+  eocd.writeUInt16LE(entries.length, 8);
+  eocd.writeUInt16LE(entries.length, 10);
+  eocd.writeUInt32LE(centralDir.length, 12);
+  eocd.writeUInt32LE(offset, 16);
+  eocd.writeUInt16LE(0, 20);
+
+  return Buffer.concat([...localChunks, centralDir, eocd]);
+}
+
+function buildBlueprintMarkdown(): string {
+  const files = collectProjectFiles(__dirname, __dirname).filter(
+    (f) => !f.relPath.startsWith('data/uploads/') && f.relPath !== 'bun.lock'
+  );
+  const sections: string[] = [
+    '# HAN SEUNGYEON PHOTOGRAPHY — 완전 재현 마스터 프롬프트 & 전체 파일 원본',
+    '',
+    '## Part 1. 완전 재현 마스터 프롬프트',
+    '',
+    '```text',
+    MASTER_RECREATION_PROMPT,
+    '```',
+    '',
+    '---',
+    '',
+    '## Part 2. 전체 프로젝트 파일 원본',
+    '',
+  ];
+
+  for (const file of files) {
+    const ext = path.extname(file.relPath).replace('.', '') || 'text';
+    const lang =
+      ext === 'ts' || ext === 'tsx' || ext === 'json' || ext === 'html' || ext === 'css' || ext === 'toml'
+        ? ext
+        : 'text';
+    const content = fs.readFileSync(file.fullPath, 'utf8');
+    sections.push(`### \`/${file.relPath}\``);
+    sections.push(`\`\`\`${lang}`);
+    sections.push(content.replace(/\n$/, ''));
+    sections.push('```');
+    sections.push('');
+  }
+
+  return sections.join('\n');
+}
+
 async function startServer(): Promise<void> {
   ensureStorageDirs();
   const app = express();
@@ -245,6 +368,29 @@ async function startServer(): Promise<void> {
       fs.unlinkSync(filePath);
     }
     res.json({ ok: true });
+  });
+
+  app.get('/api/export/project.zip', requireAdmin, (_req, res) => {
+    const files = collectProjectFiles(__dirname, __dirname);
+    const entries: Array<{ name: string; data: Buffer }> = files.map((file) => ({
+      name: `han-seungyeon-portfolio/${file.relPath}`,
+      data: fs.readFileSync(file.fullPath),
+    }));
+    entries.push({
+      name: 'han-seungyeon-portfolio/RECREATION_PROMPT.md',
+      data: Buffer.from(`# HAN SEUNGYEON PHOTOGRAPHY — Recreation Prompt\n\n\`\`\`text\n${MASTER_RECREATION_PROMPT}\n\`\`\`\n`, 'utf8'),
+    });
+    const zipBuffer = buildZipBuffer(entries);
+    res.setHeader('Content-Type', 'application/zip');
+    res.setHeader('Content-Disposition', 'attachment; filename="han-seungyeon-portfolio.zip"');
+    res.send(zipBuffer);
+  });
+
+  app.get('/api/export/blueprint.md', requireAdmin, (_req, res) => {
+    const markdown = buildBlueprintMarkdown();
+    res.setHeader('Content-Type', 'text/markdown; charset=utf-8');
+    res.setHeader('Content-Disposition', 'attachment; filename="han-seungyeon-portfolio-blueprint.md"');
+    res.send(markdown);
   });
 
   app.post('/api/contact', async (req, res) => {

@@ -309,3 +309,95 @@ export async function sendContactInquiry(payload: {
     };
   }
 }
+
+function triggerBlobDownload(blob: Blob, filename: string): void {
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement('a');
+  link.href = url;
+  link.download = filename;
+  link.style.display = 'none';
+  document.body.appendChild(link);
+  link.click();
+  document.body.removeChild(link);
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+
+export async function downloadProjectZip(
+  token: string | null,
+  serverConnected: boolean,
+  fallbackPortfolio?: PortfolioData
+): Promise<{ ok: boolean; filename: string; error?: string }> {
+  if (!serverConnected) {
+    if (fallbackPortfolio) {
+      const jsonBlob = new Blob([JSON.stringify(fallbackPortfolio, null, 2)], {
+        type: 'application/json;charset=utf-8',
+      });
+      triggerBlobDownload(jsonBlob, 'han-seungyeon-portfolio-backup.json');
+      return { ok: true, filename: 'han-seungyeon-portfolio-backup.json' };
+    }
+    return {
+      ok: false,
+      filename: 'han-seungyeon-portfolio.zip',
+      error: '서버가 연결되지 않아 전체 소스 ZIP 대신 로컬 JSON 백업만 가능합니다.',
+    };
+  }
+
+  try {
+    const res = await fetch('/api/export/project.zip', {
+      headers: { Authorization: `Bearer ${token ?? ''}` },
+    });
+    if (!res.ok) {
+      return {
+        ok: false,
+        filename: 'han-seungyeon-portfolio.zip',
+        error: '프로젝트 ZIP 파일 생성에 실패했습니다. 다시 로그인 후 시도해 주세요.',
+      };
+    }
+    const blob = await res.blob();
+    triggerBlobDownload(blob, 'han-seungyeon-portfolio.zip');
+    return { ok: true, filename: 'han-seungyeon-portfolio.zip' };
+  } catch {
+    return {
+      ok: false,
+      filename: 'han-seungyeon-portfolio.zip',
+      error: '네트워크 오류로 다운로드에 실패했습니다.',
+    };
+  }
+}
+
+export async function downloadBlueprintMarkdown(
+  token: string | null,
+  serverConnected: boolean,
+  fallbackPrompt: string
+): Promise<{ ok: boolean; filename: string; error?: string }> {
+  if (!serverConnected) {
+    const mdBlob = new Blob(
+      [`# HAN SEUNGYEON PHOTOGRAPHY — Recreation Prompt\n\n\`\`\`text\n${fallbackPrompt}\n\`\`\`\n`],
+      { type: 'text/markdown;charset=utf-8' }
+    );
+    triggerBlobDownload(mdBlob, 'han-seungyeon-portfolio-prompt.md');
+    return { ok: true, filename: 'han-seungyeon-portfolio-prompt.md' };
+  }
+
+  try {
+    const res = await fetch('/api/export/blueprint.md', {
+      headers: { Authorization: `Bearer ${token ?? ''}` },
+    });
+    if (!res.ok) {
+      return {
+        ok: false,
+        filename: 'han-seungyeon-portfolio-blueprint.md',
+        error: '프롬프트 통합 파일 다운로드에 실패했습니다.',
+      };
+    }
+    const blob = await res.blob();
+    triggerBlobDownload(blob, 'han-seungyeon-portfolio-blueprint.md');
+    return { ok: true, filename: 'han-seungyeon-portfolio-blueprint.md' };
+  } catch {
+    return {
+      ok: false,
+      filename: 'han-seungyeon-portfolio-blueprint.md',
+      error: '네트워크 오류로 다운로드에 실패했습니다.',
+    };
+  }
+}

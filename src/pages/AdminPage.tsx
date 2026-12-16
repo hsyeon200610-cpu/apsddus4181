@@ -3,6 +3,8 @@ import {
   ArrowDown,
   ArrowUp,
   Check,
+  Download,
+  FileText,
   GripVertical,
   ImagePlus,
   LogOut,
@@ -11,8 +13,11 @@ import {
   Star,
   Trash2,
 } from 'lucide-react';
+import { MASTER_RECREATION_PROMPT } from '../data/recreationPrompt';
 import {
   deleteUploadedFile,
+  downloadBlueprintMarkdown,
+  downloadProjectZip,
   savePortfolio,
   uploadOriginalPhoto,
 } from '../services/portfolioService';
@@ -34,7 +39,7 @@ interface AdminPageProps {
   onNavigate: (route: AppRoute) => void;
 }
 
-type AdminTab = 'projects' | 'hero' | 'about' | 'contact';
+type AdminTab = 'projects' | 'hero' | 'about' | 'contact' | 'export';
 
 export function AdminPage({
   portfolio,
@@ -55,6 +60,7 @@ export function AdminPage({
   const [dirty, setDirty] = useState(false);
   const [saving, setSaving] = useState(false);
   const [uploading, setUploading] = useState(false);
+  const [exporting, setExporting] = useState<'zip' | 'md' | null>(null);
   const [notice, setNotice] = useState<{ type: 'success' | 'error'; text: string } | null>(
     null
   );
@@ -280,6 +286,46 @@ export function AdminPage({
     p.photos.map((photo) => ({ projectTitle: `${p.number}. ${p.title}`, photo }))
   );
 
+  const handleDownloadZip = async () => {
+    setExporting('zip');
+    setNotice(null);
+    const result = await downloadProjectZip(adminToken, serverConnected, draft);
+    setExporting(null);
+    if (result.ok) {
+      setNotice({
+        type: 'success',
+        text: `${result.filename} 파일 다운로드를 시작했습니다.`,
+      });
+    } else {
+      setNotice({
+        type: 'error',
+        text: result.error || 'ZIP 다운로드에 실패했습니다.',
+      });
+    }
+  };
+
+  const handleDownloadBlueprint = async () => {
+    setExporting('md');
+    setNotice(null);
+    const result = await downloadBlueprintMarkdown(
+      adminToken,
+      serverConnected,
+      MASTER_RECREATION_PROMPT
+    );
+    setExporting(null);
+    if (result.ok) {
+      setNotice({
+        type: 'success',
+        text: `${result.filename} 파일 다운로드를 시작했습니다.`,
+      });
+    } else {
+      setNotice({
+        type: 'error',
+        text: result.error || '문서 다운로드에 실패했습니다.',
+      });
+    }
+  };
+
   return (
     <div className="max-w-[1360px] mx-auto px-6 sm:px-10 lg:px-14 pt-12 pb-24">
       {/* Studio Top Bar */}
@@ -358,6 +404,7 @@ export function AdminPage({
             { id: 'hero', label: '메인 대표 사진' },
             { id: 'about', label: '작가 소개 및 이력' },
             { id: 'contact', label: '연락처 설정' },
+            { id: 'export', label: '소스 · 프롬프트 다운로드' },
           ] as Array<{ id: AdminTab; label: string }>
         ).map((tab) => {
           const active = activeTab === tab.id;
@@ -1065,6 +1112,77 @@ export function AdminPage({
                   className="w-full bg-[#F0EEE9] border border-[#B5A38D]/50 px-3 py-2.5 text-sm text-[#302B27]"
                 />
               </div>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {activeTab === 'export' && (
+        <div className="mt-10 max-w-4xl space-y-8">
+          <div>
+            <h2 className="font-display text-3xl text-[#302B27]">
+              프로젝트 파일 & 재현 프롬프트 다운로드
+            </h2>
+            <p className="mt-2 font-serif-kr text-sm text-[#817568] leading-relaxed">
+              현재 사이트를 백업하거나 다른 환경/AI 빌더에서 100% 동일하게 다시 생성할 수 있도록 전체 소스 ZIP 압축 파일과 프롬프트·코드 통합 문서를 바로 내려받을 수 있습니다.
+            </p>
+          </div>
+
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+            <div className="p-6 border border-[#B5A38D]/50 bg-[#E4DACB]/30 flex flex-col justify-between gap-6">
+              <div>
+                <p className="font-sans-en text-[10px] tracking-[0.22em] uppercase text-[#817568]">
+                  Complete Source Archive
+                </p>
+                <h3 className="mt-2 font-display text-2xl text-[#302B27]">
+                  전체 소스 프로젝트 (.zip)
+                </h3>
+                <p className="mt-2 font-serif-kr text-xs sm:text-sm text-[#302B27]/80 leading-relaxed">
+                  모든 프론트엔드·서버 코드, Netlify 배포 설정, 업로드된 원본 사진 데이터, 그리고 재현 프롬프트(`RECREATION_PROMPT.md`)가 하나의 ZIP 파일로 압축됩니다.
+                </p>
+              </div>
+              <button
+                type="button"
+                disabled={exporting !== null}
+                onClick={() => void handleDownloadZip()}
+                className="inline-flex items-center justify-center gap-2 px-5 py-3 bg-[#302B27] text-[#F0EEE9] hover:bg-[#302B27]/90 disabled:opacity-50 font-sans-en text-[11px] tracking-[0.2em] uppercase transition-colors cursor-pointer"
+              >
+                <Download className="w-4 h-4" strokeWidth={1.5} />
+                <span>
+                  {exporting === 'zip'
+                    ? 'Preparing ZIP...'
+                    : serverConnected
+                    ? 'Download Project ZIP'
+                    : 'Download Local JSON'}
+                </span>
+              </button>
+            </div>
+
+            <div className="p-6 border border-[#B5A38D]/50 bg-[#F0EEE9] flex flex-col justify-between gap-6">
+              <div>
+                <p className="font-sans-en text-[10px] tracking-[0.22em] uppercase text-[#817568]">
+                  Master Prompt & Code Blueprint
+                </p>
+                <h3 className="mt-2 font-display text-2xl text-[#302B27]">
+                  재현 프롬프트 + 코드 통합본 (.md)
+                </h3>
+                <p className="mt-2 font-serif-kr text-xs sm:text-sm text-[#302B27]/80 leading-relaxed">
+                  디자인·애니메이션·관리자·백엔드 규격을 담은 마스터 프롬프트와 전체 소스 코드가 한 파일에 정리된 Markdown 문서입니다.
+                </p>
+              </div>
+              <button
+                type="button"
+                disabled={exporting !== null}
+                onClick={() => void handleDownloadBlueprint()}
+                className="inline-flex items-center justify-center gap-2 px-5 py-3 border border-[#302B27] text-[#302B27] hover:bg-[#302B27] hover:text-[#F0EEE9] disabled:opacity-50 font-sans-en text-[11px] tracking-[0.2em] uppercase transition-colors cursor-pointer"
+              >
+                <FileText className="w-4 h-4" strokeWidth={1.5} />
+                <span>
+                  {exporting === 'md'
+                    ? 'Preparing Markdown...'
+                    : 'Download Blueprint (.md)'}
+                </span>
+              </button>
             </div>
           </div>
         </div>
