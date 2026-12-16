@@ -1,39 +1,10 @@
 {
-  "name": "react-example",
+  "name": "han-seungyeon-photography",
   "private": true,
-  "version": "0.0.0",
-  "type": "module",
-  "engines": {
-    "node": ">=22.0.0"
-  },
+  "version": "1.0.0",
   "scripts": {
-    "dev": "tsx server.ts",
-    "build": "vite build",
-    "start": "node server.ts",
-    "preview": "vite preview",
-    "clean": "rm -rf dist server.js",
-    "lint": "tsc --noEmit"
-  },
-  "dependencies": {
-    "@google/genai": "^2.4.0",
-    "@tailwindcss/vite": "^4.3.3",
-    "@vitejs/plugin-react": "^6.1.1",
-    "lucide-react": "^0.546.0",
-    "react": "^19.0.1",
-    "react-dom": "^19.0.1",
-    "vite": "^8.3.0",
-    "express": "^4.21.2",
-    "dotenv": "^17.2.3"
-  },
-  "devDependencies": {
-    "@types/node": "^22.14.0",
-    "@types/react": "^19.3.0",
-    "@types/react-dom": "^19.3.0",
-    "autoprefixer": "^10.4.21",
-    "esbuild": "^0.28.0",
-    "tailwindcss": "^4.3.3",
-    "tsx": "^4.21.0",
-    "typescript": "^7.0.2",
-    "@types/express": "^4.17.21"
+    "dev": "node -e \"const http=require('node:http'),fs=require('node:fs'),path=require('node:path');const root=process.cwd();const mime={'.html':'text/html;charset=utf-8','.css':'text/css;charset=utf-8','.js':'application/javascript;charset=utf-8','.json':'application/json','.png':'image/png','.jpg':'image/jpeg','.jpeg':'image/jpeg','.webp':'image/webp','.avif':'image/avif','.svg':'image/svg+xml','.gif':'image/gif'};http.createServer((req,res)=>{let p=decodeURIComponent((req.url||'/').split('?')[0]);if(p==='/')p='/index.html';const f=path.resolve(root,p.slice(1));if(!f.startsWith(root)){res.writeHead(403);res.end('Forbidden');return;}fs.readFile(f,(err,buf)=>{if(err){fs.readFile(path.join(root,'index.html'),(e2,b2)=>{res.writeHead(e2?404:200,{'Content-Type':'text/html;charset=utf-8'});res.end(b2||'Not found');});return;}res.writeHead(200,{'Content-Type':mime[path.extname(f).toLowerCase()]||'application/octet-stream'});res.end(buf);});}).listen(3000,'0.0.0.0',()=>console.log('Static site preview at http://0.0.0.0:3000'));\"",
+    "build": "node -e \"console.log('Pure static site - no build step required')\"",
+    "lint": "node --check js/data.js && node --check js/app.js"
   }
 }
