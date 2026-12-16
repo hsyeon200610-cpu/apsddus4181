@@ -23,6 +23,7 @@ export function WorksPage({ projects, onNavigate }: WorksPageProps) {
   const [activeCategory, setActiveCategory] = useState<string>('ALL');
   const listRef = useRef<HTMLDivElement | null>(null);
   const categoryAnimRef = useRef<Animation | null>(null);
+  const categoryTokenRef = useRef<number>(0);
 
   const categories = useMemo(() => {
     const set = new Set<string>();
@@ -39,6 +40,7 @@ export function WorksPage({ projects, onNavigate }: WorksPageProps) {
 
   const handleCategoryChange = (cat: string) => {
     if (cat === activeCategory) return;
+    const token = ++categoryTokenRef.current;
     const el = listRef.current;
     if (!el || typeof el.animate !== 'function') {
       setActiveCategory(cat);
@@ -54,9 +56,13 @@ export function WorksPage({ projects, onNavigate }: WorksPageProps) {
     categoryAnimRef.current = fadeOut;
 
     fadeOut.onfinish = () => {
+      if (categoryTokenRef.current !== token) return;
       setActiveCategory(cat);
       requestAnimationFrame(() => {
-        if (!listRef.current) return;
+        if (categoryTokenRef.current !== token || !listRef.current) {
+          fadeOut.cancel();
+          return;
+        }
         const fadeIn = listRef.current.animate(
           [
             { opacity: 0, transform: 'translate3d(0, 8px, 0)' },
@@ -65,11 +71,10 @@ export function WorksPage({ projects, onNavigate }: WorksPageProps) {
           {
             duration: 480,
             easing: 'cubic-bezier(0.16, 1, 0.3, 1)',
-            fill: 'forwards',
           }
         );
+        fadeOut.cancel();
         categoryAnimRef.current = fadeIn;
-        fadeIn.onfinish = () => fadeIn.cancel();
       });
     };
   };

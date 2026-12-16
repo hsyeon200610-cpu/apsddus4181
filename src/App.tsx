@@ -152,7 +152,10 @@ export default function App() {
       window.scrollTo({ top: 0, behavior: 'auto' });
 
       requestAnimationFrame(() => {
-        if (transitionTokenRef.current !== token || !stageRef.current) return;
+        if (transitionTokenRef.current !== token || !stageRef.current) {
+          fadeOut.cancel();
+          return;
+        }
         const fadeIn = stageRef.current.animate(
           [
             { opacity: 0, transform: 'translate3d(0, 10px, 0)' },
@@ -161,15 +164,10 @@ export default function App() {
           {
             duration: 580,
             easing: 'cubic-bezier(0.16, 1, 0.3, 1)',
-            fill: 'forwards',
           }
         );
+        fadeOut.cancel();
         activeAnimationRef.current = fadeIn;
-        fadeIn.onfinish = () => {
-          if (transitionTokenRef.current === token) {
-            fadeIn.cancel();
-          }
-        };
       });
     };
   }, []);
