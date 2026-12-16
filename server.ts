@@ -296,10 +296,31 @@ async function startServer(): Promise<void> {
 
       if (!resendRes.ok) {
         const errBody = await resendRes.text();
-        console.error('Resend API error:', errBody);
+        console.error('Resend API error:', resendRes.status, errBody);
+        let parsedMsg = '';
+        try {
+          const parsed = JSON.parse(errBody) as { message?: string };
+          parsedMsg = parsed.message || '';
+        } catch {
+          parsedMsg = errBody;
+        }
+
+        let userError = '이메일 서비스 전송 중 오류가 발생했습니다.';
+        if (resendRes.status === 401 || /api key/i.test(parsedMsg)) {
+          userError =
+            '등록된 RESEND_API_KEY가 유효하지 않습니다. Secrets 설정에서 키 값을 다시 확인해 주세요.';
+        } else if (
+          resendRes.status === 403 &&
+          /testing emails|own email|verify a domain/i.test(parsedMsg)
+        ) {
+          userError = `Resend 무료 테스트 발신(onboarding@resend.dev)은 Resend 가입 계정 이메일로만 발송할 수 있습니다. (${emailStatus.recipientEmail}로 받으려면 해당 주소로 Resend 계정을 생성하거나, Resend에서 도메인 인증 후 CONTACT_FROM_EMAIL을 설정해 주세요.)`;
+        } else if (parsedMsg) {
+          userError = `이메일 전송 오류 (${resendRes.status}): ${parsedMsg}`;
+        }
+
         res.status(502).json({
           ok: false,
-          error: '이메일 서비스 전송 중 오류가 발생했습니다. 잠시 후 다시 시도해 주세요.',
+          error: userError,
         });
         return;
       }

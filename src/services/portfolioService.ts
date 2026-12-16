@@ -80,7 +80,10 @@ export function saveAdminToken(token: string | null): void {
 export async function fetchStatus(): Promise<StorageStatus> {
   try {
     const res = await fetch('/api/status');
-    if (!res.ok) throw new Error('Status API error');
+    const contentType = res.headers.get('content-type') || '';
+    if (!res.ok || !contentType.includes('application/json')) {
+      throw new Error('Status API unavailable');
+    }
     return (await res.json()) as StorageStatus;
   } catch {
     return {
@@ -98,7 +101,10 @@ export async function fetchPortfolio(): Promise<{
 }> {
   try {
     const res = await fetch('/api/portfolio');
-    if (!res.ok) throw new Error('Portfolio API unavailable');
+    const contentType = res.headers.get('content-type') || '';
+    if (!res.ok || !contentType.includes('application/json')) {
+      throw new Error('Portfolio API unavailable');
+    }
     const data = (await res.json()) as PortfolioData;
     return { data, serverConnected: true };
   } catch {
@@ -280,19 +286,26 @@ export async function sendContactInquiry(payload: {
   subject: string;
   message: string;
 }): Promise<{ ok: boolean; message?: string; error?: string }> {
-  const res = await fetch('/api/contact', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify(payload),
-  });
-  const data = (await res.json().catch(() => ({}))) as {
-    ok?: boolean;
-    message?: string;
-    error?: string;
-  };
-  return {
-    ok: Boolean(res.ok && data.ok),
-    message: data.message,
-    error: data.error,
-  };
+  try {
+    const res = await fetch('/api/contact', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload),
+    });
+    const data = (await res.json().catch(() => ({}))) as {
+      ok?: boolean;
+      message?: string;
+      error?: string;
+    };
+    return {
+      ok: Boolean(res.ok && data.ok),
+      message: data.message,
+      error: data.error,
+    };
+  } catch {
+    return {
+      ok: false,
+      error: '네트워크 오류로 인해 서버와 연결하지 못했습니다.',
+    };
+  }
 }
