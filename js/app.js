@@ -854,7 +854,7 @@
       '</header>' +
       '<div class="contact-grid">' +
       '<div class="contact-info-col">' +
-      '<p class="contact-intro">화보 촬영, 브랜드 캠페인, 예술 협업 및 전시 관련 문의를 환영합니다. 아래 연락처 또는 문의 양식을 통해 편히 말씀 남겨주세요.</p>' +
+      '<p class="contact-intro">화보 촬영, 브랜드 캠페인, 예술 협업 및 전시 관련 문의를 환영합니다. 아래 연락처를 통해 편히 말씀 남겨주세요.</p>' +
       '<dl class="contact-dl">' +
       '<div>' +
       '<dt class="eyebrow">Email</dt>' +
@@ -898,32 +898,15 @@
       '</dl>' +
       '</div>' +
       '<div class="contact-form-col">' +
-      '<form id="netlify-contact-form" name="contact" method="POST" data-netlify="true" netlify-honeypot="bot-field" class="contact-form">' +
-      '<input type="hidden" name="form-name" value="contact" />' +
-      '<p class="sr-only"><label>Don\'t fill this out: <input name="bot-field" /></label></p>' +
-      '<div class="contact-form-row">' +
-      '<div>' +
-      '<label for="contact-name" class="field-label">문의자 이름 · Name</label>' +
-      '<input id="contact-name" name="name" type="text" required placeholder="성함을 입력해 주세요" class="field-input" />' +
+      '<div class="contact-media-frame">' +
+      renderArtworkFrame({
+        photo: contact.photo || null,
+        placeholderLabel: 'Studio Atelier · Han Seungyeon',
+        placeholderAspect: 'editorial',
+        priority: true,
+        hoverZoom: false,
+      }) +
       '</div>' +
-      '<div>' +
-      '<label for="contact-email" class="field-label">문의자 이메일 · Email</label>' +
-      '<input id="contact-email" name="email" type="email" required placeholder="reply@example.com" class="field-input field-input-en" />' +
-      '</div>' +
-      '</div>' +
-      '<div>' +
-      '<label for="contact-subject" class="field-label">문의 제목 · Subject</label>' +
-      '<input id="contact-subject" name="subject" type="text" required placeholder="촬영 또는 협업 프로젝트의 주제를 입력해 주세요" class="field-input" />' +
-      '</div>' +
-      '<div>' +
-      '<label for="contact-message" class="field-label">문의 내용 · Message</label>' +
-      '<textarea id="contact-message" name="message" rows="5" required placeholder="촬영 일정, 콘셉트, 레퍼런스 등 자세한 내용을 남겨주세요" class="field-input field-textarea"></textarea>' +
-      '</div>' +
-      '<div id="contact-feedback" role="status" hidden></div>' +
-      '<div style="padding-top: 0.5rem;">' +
-      '<button id="contact-submit-btn" type="submit" class="submit-btn">Send Message</button>' +
-      '</div>' +
-      '</form>' +
       '</div>' +
       '</div>' +
       '</div>'
@@ -1019,72 +1002,6 @@
     }
   }
 
-  function bindContactForm() {
-    var form = document.getElementById('netlify-contact-form');
-    if (!form) return;
-
-    var submitBtn = document.getElementById('contact-submit-btn');
-    var feedbackEl = document.getElementById('contact-feedback');
-
-    function showFeedback(text, isError) {
-      if (!feedbackEl) return;
-      feedbackEl.hidden = false;
-      feedbackEl.className = 'form-feedback' + (isError ? ' is-error' : '');
-      feedbackEl.textContent = text;
-    }
-
-    form.addEventListener('submit', function (e) {
-      e.preventDefault();
-
-      var host = window.location.hostname;
-      var isLocal =
-        window.location.protocol === 'file:' ||
-        host === 'localhost' ||
-        host === '127.0.0.1';
-
-      if (isLocal) {
-        showFeedback(
-          '로컬 미리보기 환경에서는 Netlify Forms 서버가 동작하지 않습니다. GitHub에 푸시 후 Netlify에 배포하면 자동으로 문의 메일이 접수됩니다.',
-          true
-        );
-        return;
-      }
-
-      if (submitBtn) {
-        submitBtn.disabled = true;
-        submitBtn.textContent = 'Sending...';
-      }
-
-      var formData = new FormData(form);
-      var encoded = new URLSearchParams(formData).toString();
-
-      fetch('/', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
-        body: encoded,
-      })
-        .then(function (res) {
-          if (!res.ok) {
-            throw new Error('HTTP ' + res.status);
-          }
-          showFeedback('문의 메시지가 정상적으로 접수되었습니다. 확인 후 회신드리겠습니다.', false);
-          form.reset();
-        })
-        .catch(function () {
-          showFeedback(
-            '문의 전송 중 일시적인 오류가 발생했습니다. 왼쪽 이메일 주소로 직접 연락해 주세요.',
-            true
-          );
-        })
-        .finally(function () {
-          if (submitBtn) {
-            submitBtn.disabled = false;
-            submitBtn.textContent = 'Send Message';
-          }
-        });
-    });
-  }
-
   function renderCurrentRoute() {
     var route = state.route;
     var html = '';
@@ -1103,9 +1020,6 @@
     stageEl.innerHTML = html;
     updateActiveNavIndicators();
     setupRevealObservers();
-    if (route.page === 'contact') {
-      bindContactForm();
-    }
   }
 
   function performDissolveTransition(nextRoute, updateUrl) {

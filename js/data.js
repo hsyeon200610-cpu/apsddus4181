@@ -3,7 +3,7 @@
  * -------------------------------------------------------------------------
  * 사진을 추가하려면:
  * 1) 원본 고화질 사진 파일을 /assets/photos/ 폴더에 업로드하세요.
- * 2) 아래 heroPhoto, portraitPhoto 또는 각 프로젝트의 photos 배열에
+ * 2) 아래 heroPhoto, about.portraitPhoto, contact.photo 또는 각 프로젝트의 photos 배열에
  *    { id, url: 'assets/photos/파일명.jpg', title, caption, alt, width, height }
  *    형식으로 추가하면 AI 보정이나 임의 크롭 없이 원본 비율 그대로 전시됩니다.
  *    (width/height는 가로/세로 비율 판단용이며, 미기입 시 이미지 로드 후 자동 반영됩니다.)
@@ -115,6 +115,7 @@ window.PORTFOLIO_DATA = {
     ],
   },
   contact: {
+    photo: null,
     email: 'apsddus4181@gmail.com',
     instagramHandle: '',
     instagramUrl: '',

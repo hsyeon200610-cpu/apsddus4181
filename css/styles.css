@@ -1464,98 +1464,20 @@ a {
   font-size: 0.875rem;
 }
 
-.contact-form {
+.contact-form-col {
   display: flex;
-  flex-direction: column;
-  gap: 2rem;
+  justify-content: flex-start;
 }
 
-.contact-form-row {
-  display: grid;
-  grid-template-columns: 1fr;
-  gap: 2rem;
-}
-
-@media (min-width: 640px) {
-  .contact-form-row {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
+@media (min-width: 1024px) {
+  .contact-form-col {
+    justify-content: flex-end;
   }
 }
 
-.field-label {
-  display: block;
-  font-family: var(--font-sans-en);
-  font-size: 10px;
-  letter-spacing: 0.24em;
-  text-transform: uppercase;
-  color: var(--color-warm-taupe);
-  margin-bottom: 0.5rem;
-}
-
-.field-input {
+.contact-media-frame {
   width: 100%;
-  background: transparent;
-  border: none;
-  border-bottom: 1px solid rgba(181, 163, 141, 0.7);
-  padding: 0.75rem 0;
-  font-family: var(--font-serif-kr);
-  font-size: 0.875rem;
-  color: var(--color-dark-brown);
-  transition: border-color 200ms ease;
-}
-
-.field-input-en {
-  font-family: var(--font-sans-en);
-}
-
-.field-input::placeholder {
-  color: rgba(129, 117, 104, 0.5);
-}
-
-.field-input:focus {
-  outline: none;
-  border-bottom-color: var(--color-dark-brown);
-}
-
-.field-textarea {
-  resize: vertical;
-  min-height: 120px;
-}
-
-.form-feedback {
-  padding: 1rem;
-  border: 1px solid var(--color-vintage-gold);
-  background-color: rgba(228, 218, 203, 0.6);
-  font-family: var(--font-serif-kr);
-  font-size: 0.875rem;
-  color: var(--color-dark-brown);
-}
-
-.form-feedback.is-error {
-  background-color: var(--color-cloud-dancer);
-  border-color: rgba(123, 59, 50, 0.5);
-  color: var(--color-error);
-}
-
-.submit-btn {
-  padding: 0.875rem 2rem;
-  background-color: var(--color-dark-brown);
-  color: var(--color-cloud-dancer);
-  font-family: var(--font-sans-en);
-  font-size: 11px;
-  letter-spacing: 0.24em;
-  text-transform: uppercase;
-  cursor: pointer;
-  transition: opacity 200ms ease;
-}
-
-.submit-btn:hover {
-  opacity: 0.9;
-}
-
-.submit-btn:disabled {
-  opacity: 0.55;
-  cursor: not-allowed;
+  max-width: 560px;
 }
 
 /* Lightbox Modal */
